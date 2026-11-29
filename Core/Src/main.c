@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include <string.h>
 #include "vl53l1x.h"
 #include "pid.h"
 #include "potentiometer.h"
@@ -49,6 +50,8 @@ I2C_HandleTypeDef hi2c1;
 
 TIM_HandleTypeDef htim2;
 TIM_HandleTypeDef htim6;
+
+UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
 /* --- FLAG DI SINCRONIZZAZIONE (volatile perché modificate/lette tra ISR e main) --- */
@@ -81,6 +84,7 @@ static void MX_TIM6_Init(void);
 static void MX_TIM2_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_ADC1_Init(void);
+static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
 void Read_Sensors(void);
 void Compute_PID(void);
@@ -113,7 +117,7 @@ int main(void)
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
-	HAL_Init();
+  HAL_Init();
 
   /* USER CODE BEGIN Init */
 
@@ -133,6 +137,7 @@ int main(void)
   MX_TIM2_Init();
   MX_I2C1_Init();
   MX_ADC1_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   /* --- INIZIALIZZAZIONE E AVVIO SERVIZI (Prima del while) --- */
     // Avvia l'acquisizione continua del potenziometro in DMA
@@ -178,6 +183,7 @@ int main(void)
 
 	          Read_Sensors();
 	          Compute_PID();
+	          Print_Telemetry();
 
 	      }
     /* USER CODE END WHILE */
@@ -408,6 +414,39 @@ static void MX_TIM6_Init(void)
 }
 
 /**
+  * @brief USART2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART2_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART2_Init 0 */
+
+  /* USER CODE END USART2_Init 0 */
+
+  /* USER CODE BEGIN USART2_Init 1 */
+
+  /* USER CODE END USART2_Init 1 */
+  huart2.Instance = USART2;
+  huart2.Init.BaudRate = 115200;
+  huart2.Init.WordLength = UART_WORDLENGTH_8B;
+  huart2.Init.StopBits = UART_STOPBITS_1;
+  huart2.Init.Parity = UART_PARITY_NONE;
+  huart2.Init.Mode = UART_MODE_TX_RX;
+  huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart2.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART2_Init 2 */
+
+  /* USER CODE END USART2_Init 2 */
+
+}
+
+/**
   * Enable DMA controller clock
   */
 static void MX_DMA_Init(void)
@@ -446,19 +485,47 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
+
+float Generate_APRBS_Setpoint(void)
+{
+    static uint16_t lfsr = 0xACE1u;       // Seme pseudo-casuale non nullo
+    static uint16_t hold_counter = 0;
+    static uint16_t hold_target = 110;    // ~2.9 s iniziali (110 * 26.6 ms)
+    static float current_sp = 250.0f;
+
+    if (++hold_counter >= hold_target)
+    {
+        hold_counter = 0;
+
+        // Avanza LFSR a 16 bit
+        uint16_t bit = ((lfsr >> 0) ^ (lfsr >> 2) ^ (lfsr >> 3) ^ (lfsr >> 5)) & 1u;
+        lfsr = (lfsr >> 1) | (bit << 15);
+
+        // Ampiezza casuale tra 120 mm e 380 mm (evita urti sui finecorsa 40/450 mm)
+        float norm_amp = (float)(lfsr & 0x03FFu) / 1023.0f; // [0.0 .. 1.0]
+        current_sp = 100.0f + norm_amp * (400.0f - 100.0f);
+
+        // Durata mantenimento casuale tra 95 e 225 cicli (~2.5 s .. 6.0 s)
+        hold_target = 150u + ((lfsr >> 10) * 300u) / 63u;
+    }
+
+    return current_sp;
+}
+
 void Read_Sensors(void)
 {
 	// Aggiornamento del setpoint tramite modulo dedicato
-	setpoint_mm = Potentiometer_GetSetpoint(SETPOINT_MIN_MM, SETPOINT_MAX_MM);
+	// setpoint_mm = Potentiometer_GetSetpoint(SETPOINT_MIN_MM, SETPOINT_MAX_MM);
+	setpoint_mm = Generate_APRBS_Setpoint();
 	//printf("Setpoint: %.1f cm \n", (setpoint_mm + 15)/10);
-	setpoint =  (uint16_t) (setpoint_mm + 0);
+	 setpoint =  (uint16_t) (setpoint_mm + 0);
 
 
 	if (sensor_ok && VL53L1X_DataReady(&hi2c1)) {
 		          distance_mm = VL53L1X_GetDistanceMM(&hi2c1);
 		      }
    // printf("VL53L1X ID: 0x%04X, Distanza: %d mm\r\n", sensor_id, distance_mm);
-	printf("%d;%d\n", setpoint, distance_mm);
+	// printf("%d;%d\n", setpoint, distance_mm);
 
 }
 
@@ -485,6 +552,23 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
     if (htim->Instance == TIM6)
     {
         loop_flag = 1;
+    }
+}
+
+
+void Print_Telemetry(void)
+{
+    static char tx_buf[64]; // OBBLIGATORIO static: in modalità IT deve restare valido dopo l'uscita dalla funzione
+
+    // Controlla che la UART non sia ancora occupata da un invio precedente
+    if (huart2.gState == HAL_UART_STATE_READY)
+    {
+        int len = snprintf(tx_buf, sizeof(tx_buf), "%lu,%u,%u,%lu\r\n",
+                           HAL_GetTick(), setpoint, distance_mm, ccr_applied);
+        if (len > 0)
+        {
+            HAL_UART_Transmit_IT(&huart2, (uint8_t*)tx_buf, (uint16_t)len);
+        }
     }
 }
 
