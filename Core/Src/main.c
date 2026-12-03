@@ -26,6 +26,7 @@
 #include "vl53l1x.h"
 #include "pid.h"
 #include "potentiometer.h"
+#include "ina219.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -73,6 +74,10 @@ PID_Controller fan_pid;
 
 volatile float duty_output = 0.0f;
 volatile uint32_t ccr_applied = 0;
+
+volatile uint8_t  ina_ok = 0;         // deve diventare 1 in Live Watch
+volatile uint16_t bus_voltage_mv = 0; // tensione ventola in mV (es. ~12000)
+volatile int16_t  current_ma = 0;     // corrente ventola in mA
 
 /* USER CODE END PV */
 
@@ -154,6 +159,8 @@ int main(void)
       if (sensor_id == 0xEACC) {
           sensor_ok = VL53L1X_Init(&hi2c1);
       }
+      ina_ok = INA219_Init(&hi2c1);
+
 
 
       // Inizializzazione del PID
@@ -161,7 +168,7 @@ int main(void)
       // out_min = 0.000f (4.5% soglia di spunto ventola)
       // out_max = 0.180f (18.0% tetto massimo per non sparare la sfera fuori dal tubo)
       // Guadagni iniziali indicativi da rifinire al banco: Kp=0.0008f, Ki=0.0002f, Kd=0.0001f
-      PID_Init(&fan_pid, 0.0016f, 0.0002f, 0.00055f, 0.0266f, 0.000f, 1.000f);
+      PID_Init(&fan_pid, 0.0013f, 0.000160f, 0.00070f, 0.0266f, 0.000f, 1.0000f);
 
       HAL_TIM_Base_Start_IT(&htim6);
 
@@ -488,7 +495,7 @@ static void MX_GPIO_Init(void)
 
 float Generate_APRBS_Setpoint(void)
 {
-    static uint16_t lfsr = 0xACE1u;       // Seme pseudo-casuale non nullo
+    static uint16_t lfsr = 0x5B3Cu;       // Seme pseudo-casuale non nullo 0xACE1u(train)   0x5B3Cu(validation)
     static uint16_t hold_counter = 0;
     static uint16_t hold_target = 110;    // ~2.9 s iniziali (110 * 26.6 ms)
     static float current_sp = 250.0f;
@@ -515,8 +522,8 @@ float Generate_APRBS_Setpoint(void)
 void Read_Sensors(void)
 {
 	// Aggiornamento del setpoint tramite modulo dedicato
-	// setpoint_mm = Potentiometer_GetSetpoint(SETPOINT_MIN_MM, SETPOINT_MAX_MM);
-	setpoint_mm = Generate_APRBS_Setpoint();
+	 //setpoint_mm = Potentiometer_GetSetpoint(SETPOINT_MIN_MM, SETPOINT_MAX_MM);
+	 setpoint_mm = Generate_APRBS_Setpoint();
 	//printf("Setpoint: %.1f cm \n", (setpoint_mm + 15)/10);
 	 setpoint =  (uint16_t) (setpoint_mm + 0);
 
@@ -526,6 +533,10 @@ void Read_Sensors(void)
 		      }
    // printf("VL53L1X ID: 0x%04X, Distanza: %d mm\r\n", sensor_id, distance_mm);
 	// printf("%d;%d\n", setpoint, distance_mm);
+
+	if (ina_ok) {
+	INA219_ReadAll(&hi2c1, (uint16_t *)&bus_voltage_mv, (int16_t *)&current_ma);
+	}
 
 }
 
@@ -563,8 +574,8 @@ void Print_Telemetry(void)
     // Controlla che la UART non sia ancora occupata da un invio precedente
     if (huart2.gState == HAL_UART_STATE_READY)
     {
-        int len = snprintf(tx_buf, sizeof(tx_buf), "%lu,%u,%u,%lu\r\n",
-                           HAL_GetTick(), setpoint, distance_mm, ccr_applied);
+        int len = snprintf(tx_buf, sizeof(tx_buf), "%lu,%u,%u,%lu,%u,%d\r\n",
+                           HAL_GetTick(), setpoint, distance_mm, ccr_applied,bus_voltage_mv,current_ma);
         if (len > 0)
         {
             HAL_UART_Transmit_IT(&huart2, (uint8_t*)tx_buf, (uint16_t)len);
