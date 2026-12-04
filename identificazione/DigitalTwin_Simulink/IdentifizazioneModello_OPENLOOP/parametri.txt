@@ -1,0 +1,34 @@
+Avvio identificazione nlgreyest su 14 finestre da 10 s (Ts = 0.0266 s)...
+
+================ PARAMETRI CALIBRATI ================
+Kv_norm = 8.93761  (iniziale: 8.82905)
+tau_q   = 2.56990  (iniziale: 0.40000)
+cv      = 0.00442  (iniziale: 0.00400)
+=====================================================
+
+>> 
+Avvio identificazione nlgreyest su ID_TRAIN100.log (5540 campioni, Ts = 0.0266 s)...
+
+================ PARAMETRI CALIBRATI ================
+Kv_norm = 8.29503  (iniziale: 8.00000)
+tau_q   = 0.39985  (iniziale: 0.40000)
+cv      = 0.03415  (iniziale: 0.00500)
+bv      = 0.003615  (fisso da geometria)
+m       = 0.000450  [kg]
+H_tube  = 0.5800  [m]
+
+
+
+================ PARAMETRI ENERGETICI (theta_P) ================
+theta_P0 (bias idle)        = -0.24170 W
+theta_P1 (spunto u(k-1))    = 8.50051 W
+theta_P2 (Back-EMF u*q)     = -2.38496 W
+theta_P3 (carico aero q^3)  = -15.59058 W
+----------------------------------------------------------------
+TRAIN -> RMSE: 0.343 W | R^2: 0.8814
+VAL   -> RMSE: 0.364 W | R^2: 0.8700
+Energia VAL Reale: 71.74 J | Stimata: 73.90 J (Errore: +3.01%)
+================================================================
+VALIDAZIONE PID:
+Errore nei primi 5 s: 1.13e-02 | Errore dopo i primi 10 s: 6.32e-03
+RMSE con shift 0: 3.66e-03 | shift +1: 1.50e-01 | shift -1: 1.50e-01
