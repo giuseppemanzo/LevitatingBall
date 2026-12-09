@@ -1,0 +1,30 @@
+================ VALIDAZIONE MIL ANELLO CHIUSO(parametri con 80 iterazioni) ================
+Fit NRMSE (intero esperimento 0-95.2 s) : 45.04 %
+Fit NRMSE (escluso avvio > 4 s)          : 64.75 %
+RMSE Posizione (totale / > 4 s)          : 49.81 mm / 29.65 mm
+IAE Posizione                            : 2087.13 mm*s
+Energia Reale vs Simulata                : 72.86 J vs 73.46 J (err: +0.83 %)
+Sforzo di controllo R_u (Reale / Sim)    : 35.3315 / 12.1211
+===============================================================
+
+
+=== CALIBRAZIONE CLOSED-LOOP COMPLETATA ===
+Kv = 7.6725 m/s | tau_up = 0.4243 s | tau_down = 2.7628 s | b = 0.00003 | d = 2
+Train RMSE = 41.79 mm | Train FIT = 56.47 %
+
+================ RISULTATI CALIBRAZIONE (ID_TRAIN100) ================
+Parametri: Kv=7.6725 | tau_up=0.4243 s | tau_down=2.7628 s | b=0.00003 | d=2
+RMSE Posizione (0-end / >4 s) : 41.79 mm / 31.29 mm
+Fit NRMSE (> 4 s)             : 66.45 %
+Tempo Risposta t90 (Reale/Sim): 0.77 ± 0.17 s  vs  0.60 ± 0.35 s
+Sovraelongazione S% (Reale/Sim): 111.83 ± 74.98 %  vs  133.63 ± 122.48 %
+Energia Cumulata (Reale/Sim)  : 111.60 J vs 111.95 J (Errore: +0.31 %)
+======================================================================
+
+================ RISULTATI VALIDAZIONE (ID_VAL100) =================
+RMSE Posizione (0-end / >4 s) : 49.81 mm / 29.65 mm
+Fit NRMSE (> 4 s)             : 64.75 %
+Tempo Risposta t90 (Reale/Sim): 0.80 ± 0.14 s  vs  0.67 ± 0.31 s
+Sovraelongazione S% (Reale/Sim): 88.95 ± 76.91 %  vs  80.79 ± 78.17 %
+Energia Cumulata (Reale/Sim)  : 71.73 J vs 70.23 J (Errore: -2.09 %)
+======================================================================
