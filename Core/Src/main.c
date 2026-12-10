@@ -90,6 +90,7 @@ static void MX_TIM2_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_ADC1_Init(void);
 static void MX_USART2_UART_Init(void);
+static uint32_t t_start_ramp = 0;
 /* USER CODE BEGIN PFP */
 void Read_Sensors(void);
 void Compute_PID(void);
@@ -523,7 +524,8 @@ void Read_Sensors(void)
 {
 	// Aggiornamento del setpoint tramite modulo dedicato
 	 //setpoint_mm = Potentiometer_GetSetpoint(SETPOINT_MIN_MM, SETPOINT_MAX_MM);
-	 setpoint_mm = Generate_APRBS_Setpoint();
+	 //setpoint_mm = Generate_APRBS_Setpoint();
+	 setpoint_mm =0.0f;
 	//printf("Setpoint: %.1f cm \n", (setpoint_mm + 15)/10);
 	 setpoint =  (uint16_t) (setpoint_mm + 0);
 
@@ -545,12 +547,29 @@ void Read_Sensors(void)
 void Compute_PID(void)
 {
 			// Calcolo dell'azione di controllo PID
-	        duty_output = PID_Update(&fan_pid, (float)setpoint_mm, (float)distance_mm);
+	     //   duty_output = PID_Update(&fan_pid, (float)setpoint_mm, (float)distance_mm);
 
 	        // Attuazione sul PWM (TIM2 ARR = 419999 -> base 420000 passi)
-	        ccr_applied = (uint32_t)(duty_output * 420000.0f);
-	        __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, ccr_applied);
-	      //  printf("Duty: %.3f | CCR: %lu\n", duty_output, ccr_applied);
+	     //   ccr_applied = (uint32_t)(duty_output * 420000.0f);
+	      //  __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, ccr_applied);
+	      //  printf("Duty: %.3f | CCR: %lu\n", duty_output, ccr_applied); no
+
+	// --- TEST RAMPA STATICA VENTOLA (0% -> 25%, +1% ogni 1500 ms) ---
+	static uint32_t t_start_ramp = 0;
+		if (t_start_ramp == 0) {
+		    t_start_ramp = HAL_GetTick();
+		}
+
+		uint32_t elapsed_ms = HAL_GetTick() - t_start_ramp;
+		uint32_t step = elapsed_ms / 5000;          // Un gradino ogni 5 s
+
+		float duty = 0.22f - (float)step * 0.01f;   // Parte dal 22% e scende di 1% per step
+		if (duty < 0.0f) {
+		    duty = 0.0f;                            // Fondo scala a 0%
+		}
+
+	ccr_applied = (uint32_t)(duty * 420000.0f);
+	__HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, ccr_applied); // <-- usa il tuo handle/canale timer attuale
 
 }
 
